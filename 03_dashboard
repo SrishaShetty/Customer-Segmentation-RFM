@@ -1,0 +1,337 @@
+import pandas as pd
+import matplotlib.pyplot as plt
+import matplotlib.patches as mpatches
+import os, warnings
+
+warnings.filterwarnings("ignore")
+
+rfm = pd.read_csv("data/cleaned/rfm_clustered.csv")
+
+label_map = {
+    "Premium Loyalists": "Premium Loyalists",
+    "Regular Shoppers": "Regular Shoppers",
+    "Occasional Buyers": "Occasional Buyers",
+    "Inactive / Lost": "Inactive / Lost",
+}
+
+rfm["Cluster_Label"] = rfm["Cluster_Label"].replace(label_map)
+
+COLORS = {
+    "Premium Loyalists": "#d63384",
+    "Regular Shoppers": "#fd7e14",
+    "Occasional Buyers": "#0dcaf0",
+    "Inactive / Lost": "#6f42c1"
+}
+
+SEG_ORDER = [
+    "Premium Loyalists",
+    "Regular Shoppers",
+    "Occasional Buyers",
+    "Inactive / Lost"
+]
+
+seg_counts = rfm["Cluster_Label"].value_counts().reindex(SEG_ORDER)
+
+seg_summary = rfm.groupby("Cluster_Label")[
+    ["Recency", "Frequency", "Monetary"]
+].mean().round(1).reindex(SEG_ORDER)
+
+seg_revenue = rfm.groupby("Cluster_Label")[
+    "Monetary"
+].sum().reindex(SEG_ORDER)
+
+plt.rcParams.update({
+    "figure.facecolor": "#f8f9fa",
+    "axes.facecolor": "#ffffff",
+    "axes.edgecolor": "#dee2e6",
+    "axes.labelcolor": "#212529",
+    "xtick.color": "#495057",
+    "ytick.color": "#495057",
+    "text.color": "#212529",
+    "grid.color": "#e9ecef",
+    "grid.linewidth": 0.6,
+})
+
+fig = plt.figure(figsize=(24, 13), facecolor="#f8f9fa")
+
+fig.suptitle(
+    "Customer Segmentation Dashboard — Beauty E-Commerce",
+    fontsize=20,
+    fontweight="bold",
+    y=0.98
+)
+
+ax1 = fig.add_axes([0.03, 0.50, 0.27, 0.40])
+ax2 = fig.add_axes([0.36, 0.50, 0.27, 0.40])
+ax3 = fig.add_axes([0.68, 0.50, 0.29, 0.40])
+ax4 = fig.add_axes([0.03, 0.05, 0.27, 0.36])
+ax5 = fig.add_axes([0.36, 0.05, 0.27, 0.36])
+ax6 = fig.add_axes([0.68, 0.05, 0.29, 0.36])
+
+wedges, _, autotexts = ax1.pie(
+    seg_counts,
+    autopct="%1.1f%%",
+    colors=[COLORS[l] for l in seg_counts.index],
+    pctdistance=0.78,
+    wedgeprops={"edgecolor": "white", "linewidth": 2.5},
+    startangle=140
+)
+
+for at in autotexts:
+    at.set_fontsize(11)
+    at.set_color("white")
+    at.set_fontweight("bold")
+
+legend_patches = [
+    mpatches.Patch(color=COLORS[l], label=l)
+    for l in SEG_ORDER
+]
+
+ax1.legend(
+    handles=legend_patches,
+    loc="lower center",
+    bbox_to_anchor=(0.5, -0.08),
+    fontsize=9,
+    framealpha=0.9,
+    ncol=2
+)
+
+ax1.set_title(
+    "Customer Share by Segment",
+    fontsize=12,
+    fontweight="bold",
+    pad=12
+)
+
+ax2.yaxis.grid(True)
+ax2.set_axisbelow(True)
+
+bars = ax2.bar(
+    range(4),
+    seg_revenue.values / 1000,
+    color=[COLORS[l] for l in SEG_ORDER],
+    edgecolor="white",
+    linewidth=1.2,
+    width=0.55
+)
+
+ax2.set_xticks(range(4))
+ax2.set_xticklabels(
+    [l.replace(" ", "\n") for l in SEG_ORDER],
+    fontsize=9
+)
+
+ax2.set_ylabel("Revenue (£ thousands)", fontsize=10)
+
+ax2.set_title(
+    "Total Revenue by Segment",
+    fontsize=12,
+    fontweight="bold"
+)
+
+ax2.set_ylim(
+    0,
+    seg_revenue.max() / 1000 * 1.2
+)
+
+for bar, val in zip(bars, seg_revenue.values):
+    ax2.text(
+        bar.get_x() + bar.get_width() / 2,
+        bar.get_height() + seg_revenue.max() / 1000 * 0.015,
+        f"£{val/1000:.0f}k",
+        ha="center",
+        fontsize=9,
+        fontweight="bold"
+    )
+
+for label in SEG_ORDER:
+    s = rfm[rfm["Cluster_Label"] == label]
+
+    ax3.scatter(
+        s["Recency"],
+        s["Monetary"],
+        alpha=0.35,
+        s=12,
+        color=COLORS[label],
+        label=label
+    )
+
+ax3.set_xlabel(
+    "Recency (days since last purchase)",
+    fontsize=10
+)
+
+ax3.set_ylabel(
+    "Monetary Value (£)",
+    fontsize=10
+)
+
+ax3.set_title(
+    "Recency vs Monetary Value",
+    fontsize=12,
+    fontweight="bold"
+)
+
+ax3.legend(
+    fontsize=8,
+    framealpha=0.9,
+    loc="upper right"
+)
+
+ax3.yaxis.grid(True)
+
+freq = seg_summary["Frequency"].reindex(SEG_ORDER)
+
+ax4.barh(
+    range(4),
+    freq.values,
+    color=[COLORS[l] for l in SEG_ORDER],
+    edgecolor="white",
+    height=0.5
+)
+
+ax4.set_yticks(range(4))
+ax4.set_yticklabels(SEG_ORDER, fontsize=9)
+
+ax4.set_xlabel(
+    "Avg Orders per Customer",
+    fontsize=10
+)
+
+ax4.set_title(
+    "Purchase Frequency",
+    fontsize=12,
+    fontweight="bold"
+)
+
+ax4.set_xlim(
+    0,
+    freq.max() * 1.25
+)
+
+ax4.xaxis.grid(True)
+ax4.set_axisbelow(True)
+
+for i, val in enumerate(freq.values):
+    ax4.text(
+        val + freq.max() * 0.03,
+        i,
+        f"{val:.1f}",
+        va="center",
+        fontsize=9,
+        fontweight="bold"
+    )
+
+rec = seg_summary["Recency"].reindex(SEG_ORDER)
+
+ax5.barh(
+    range(4),
+    rec.values,
+    color=[COLORS[l] for l in SEG_ORDER],
+    edgecolor="white",
+    height=0.5
+)
+
+ax5.set_yticks(range(4))
+ax5.set_yticklabels(SEG_ORDER, fontsize=9)
+
+ax5.set_xlabel(
+    "Avg Days Since Last Purchase",
+    fontsize=10
+)
+
+ax5.set_title(
+    "Recency  (lower = better)",
+    fontsize=12,
+    fontweight="bold"
+)
+
+ax5.set_xlim(
+    0,
+    rec.max() * 1.2
+)
+
+ax5.xaxis.grid(True)
+ax5.set_axisbelow(True)
+
+for i, val in enumerate(rec.values):
+    ax5.text(
+        val + rec.max() * 0.02,
+        i,
+        f"{val:.0f}d",
+        va="center",
+        fontsize=9,
+        fontweight="bold"
+    )
+
+ax6.axis("off")
+ax6.set_facecolor("#f8f9fa")
+
+ax6.set_title(
+    "Business Recommendations",
+    fontsize=12,
+    fontweight="bold",
+    pad=12
+)
+
+recs = [
+    ("Premium Loyalists", "VIP loyalty tier + early product access"),
+    ("Regular Shoppers", "Upsell bundles, cross-sell premium SKUs"),
+    ("Occasional Buyers", "First-purchase discount + email nudge"),
+    ("Inactive / Lost", "Win-back campaign — 20% off coupon"),
+]
+
+for i, (seg, action) in enumerate(recs):
+    y = 0.87 - i * 0.24
+    color = COLORS[seg]
+
+    ax6.add_patch(
+        mpatches.FancyBboxPatch(
+            (0.03, y - 0.13),
+            0.93,
+            0.18,
+            boxstyle="round,pad=0.02",
+            facecolor=color + "18",
+            edgecolor=color,
+            linewidth=2,
+            transform=ax6.transAxes
+        )
+    )
+
+    ax6.text(
+        0.08,
+        y,
+        seg,
+        color=color,
+        fontsize=10,
+        fontweight="bold",
+        transform=ax6.transAxes
+    )
+
+    ax6.text(
+        0.08,
+        y - 0.08,
+        action,
+        color="#495057",
+        fontsize=9,
+        transform=ax6.transAxes
+    )
+
+os.makedirs("output", exist_ok=True)
+
+plt.savefig(
+    "output/final_dashboard.png",
+    dpi=150,
+    bbox_inches="tight",
+    facecolor="#f8f9fa"
+)
+
+plt.close()
+
+import subprocess
+
+subprocess.Popen(
+    ["explorer", "output\\final_dashboard.png"]
+)
+
+print("Saved and opened output/final_dashboard.png")
